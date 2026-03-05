@@ -37,6 +37,7 @@ import type {
   AgentInfo,
   ExtensionMessage,
   FileAttachment,
+  WorktreeFileDiff, // kilocode_change
 } from "../types/messages"
 import { removeSessionPermissions, upsertPermission } from "./permission-queue"
 import { computeStatus, calcTotalCost, calcContextUsage } from "./session-utils"
@@ -136,6 +137,13 @@ interface SessionContextValue {
   // Cloud session preview
   cloudPreviewId: Accessor<string | null>
   selectCloudSession: (cloudSessionId: string) => void
+
+  // kilocode_change start — Batch diff review
+  sessionDiffs: Accessor<WorktreeFileDiff[]>
+  sessionDiffsLoading: Accessor<boolean>
+  requestSessionDiff: () => void
+  clearSessionDiffs: () => void
+  // kilocode_change end
 }
 
 export const SessionContext = createContext<SessionContextValue>()
@@ -190,6 +198,11 @@ export const SessionProvider: ParentComponent = (props) => {
 
   // Cloud session preview state
   const [cloudPreviewId, setCloudPreviewId] = createSignal<string | null>(null)
+
+  // kilocode_change start — Batch diff review state
+  const [sessionDiffs, setSessionDiffs] = createSignal<WorktreeFileDiff[]>([])
+  const [sessionDiffsLoading, setSessionDiffsLoading] = createSignal(false)
+  // kilocode_change end
 
   // Store for sessions, messages, parts, todos, modelSelections, agentSelections
   const [store, setStore] = createStore<SessionStore>({
@@ -412,6 +425,15 @@ export const SessionProvider: ParentComponent = (props) => {
           })
           console.error("[Kilo New] Cloud session import failed:", message.error)
           break
+
+        // kilocode_change start — Batch diff review: receive session diffs
+        case "sessionDiffLoaded":
+          if (message.sessionId === currentSessionID()) {
+            setSessionDiffs(message.diffs)
+            setSessionDiffsLoading(false)
+          }
+          break
+        // kilocode_change end
       }
     })
 
@@ -1116,6 +1138,19 @@ export const SessionProvider: ParentComponent = (props) => {
     syncSession,
     cloudPreviewId,
     selectCloudSession,
+    // kilocode_change start — Batch diff review actions
+    sessionDiffs,
+    sessionDiffsLoading,
+    requestSessionDiff: () => {
+      const id = currentSessionID()
+      if (!id) return
+      setSessionDiffsLoading(true)
+      vscode.postMessage({ type: "requestSessionDiff", sessionId: id })
+    },
+    clearSessionDiffs: () => {
+      setSessionDiffs([])
+    },
+    // kilocode_change end
   }
 
   return <SessionContext.Provider value={value}>{props.children}</SessionContext.Provider>

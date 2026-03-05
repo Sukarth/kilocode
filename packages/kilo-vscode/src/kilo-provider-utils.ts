@@ -171,6 +171,7 @@ export type WebviewMessage =
   | { type: "questionResolved"; requestID: string }
   | { type: "sessionCreated"; session: ReturnType<typeof sessionToWebview> }
   | { type: "sessionUpdated"; session: ReturnType<typeof sessionToWebview> }
+  | { type: "sessionDiffLoaded"; sessionId: string; diffs: Array<{ file: string; before: string; after: string; additions: number; deletions: number; status?: "added" | "deleted" | "modified" }> } // kilocode_change
   | null
 
 export function mapSSEEventToWebviewMessage(event: Event, sessionID: string | undefined): WebviewMessage {
@@ -260,6 +261,21 @@ export function mapSSEEventToWebviewMessage(event: Event, sessionID: string | un
         type: "sessionUpdated",
         session: sessionToWebview(event.properties.info),
       }
+    // kilocode_change start — map session.diff SSE event to webview message
+    case "session.diff":
+      return {
+        type: "sessionDiffLoaded",
+        sessionId: event.properties.sessionID,
+        diffs: (event.properties.diff ?? []).map((d: Record<string, unknown>) => ({
+          file: d.file as string,
+          before: d.before as string,
+          after: d.after as string,
+          additions: d.additions as number,
+          deletions: d.deletions as number,
+          status: d.status as "added" | "deleted" | "modified" | undefined,
+        })),
+      }
+    // kilocode_change end
     default:
       return null
   }

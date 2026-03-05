@@ -24,6 +24,7 @@ import type {
   EventSessionCreated,
   EventSessionUpdated,
   EventServerConnected,
+  EventSessionDiff,
   TextPart,
   AssistantMessage,
 } from "@kilocode/sdk/v2/client"
@@ -374,6 +375,64 @@ describe("mapSSEEventToWebviewMessage", () => {
     const msg = mapSSEEventToWebviewMessage(event, "sess-2")
     expect(msg?.type).toBe("sessionUpdated")
   })
+
+  // kilocode_change start — tests for session.diff SSE event mapping
+  it("maps session.diff to sessionDiffLoaded with mapped diffs", () => {
+    const event: EventSessionDiff = {
+      type: "session.diff",
+      properties: {
+        sessionID: "sess-1",
+        diff: [
+          { file: "src/app.ts", before: "old", after: "new", additions: 3, deletions: 1, status: "modified" },
+          { file: "src/index.ts", before: "", after: "content", additions: 5, deletions: 0, status: "added" },
+        ],
+      },
+    }
+    const msg = mapSSEEventToWebviewMessage(event, "sess-1")
+    expect(msg?.type).toBe("sessionDiffLoaded")
+    if (msg?.type === "sessionDiffLoaded") {
+      expect(msg.sessionId).toBe("sess-1")
+      expect(msg.diffs).toHaveLength(2)
+      expect(msg.diffs[0].file).toBe("src/app.ts")
+      expect(msg.diffs[0].additions).toBe(3)
+      expect(msg.diffs[0].deletions).toBe(1)
+      expect(msg.diffs[0].status).toBe("modified")
+      expect(msg.diffs[1].file).toBe("src/index.ts")
+      expect(msg.diffs[1].status).toBe("added")
+    }
+  })
+
+  it("maps session.diff with empty diff array to sessionDiffLoaded with empty diffs", () => {
+    const event: EventSessionDiff = {
+      type: "session.diff",
+      properties: {
+        sessionID: "sess-2",
+        diff: [],
+      },
+    }
+    const msg = mapSSEEventToWebviewMessage(event, "sess-2")
+    expect(msg?.type).toBe("sessionDiffLoaded")
+    if (msg?.type === "sessionDiffLoaded") {
+      expect(msg.sessionId).toBe("sess-2")
+      expect(msg.diffs).toHaveLength(0)
+    }
+  })
+
+  it("maps session.diff with undefined diff to sessionDiffLoaded with empty diffs", () => {
+    const event = {
+      type: "session.diff" as const,
+      properties: {
+        sessionID: "sess-3",
+        diff: undefined as unknown as Array<Record<string, unknown>>,
+      },
+    }
+    const msg = mapSSEEventToWebviewMessage(event as unknown as Event, "sess-3")
+    expect(msg?.type).toBe("sessionDiffLoaded")
+    if (msg?.type === "sessionDiffLoaded") {
+      expect(msg.diffs).toHaveLength(0)
+    }
+  })
+  // kilocode_change end
 
   it("returns null for server.connected (no webview message)", () => {
     const event: EventServerConnected = { type: "server.connected", properties: {} }

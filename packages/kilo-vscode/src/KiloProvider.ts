@@ -582,6 +582,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             })
           break
         }
+        // kilocode_change start — Batch diff review: fetch all session diffs
+        case "requestSessionDiff":
+          void this.handleSessionDiff(message.sessionId)
+          break
+        // kilocode_change end
       }
     })
   }
@@ -822,6 +827,41 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       })
     }
   }
+
+  // kilocode_change start — Batch diff review: fetch all diffs for a session
+  /**
+   * Fetch all file diffs for a session and push them to the webview.
+   * Uses the SDK `session.diff()` endpoint which returns every file
+   * changed across all turns when `messageID` is omitted.
+   */
+  private async handleSessionDiff(sessionId: string): Promise<void> {
+    const sdkClient = this.client
+    if (!sdkClient) return
+
+    try {
+      const directory = this.getWorkspaceDirectory(sessionId)
+      const { data } = await sdkClient.session.diff(
+        { sessionID: sessionId, directory },
+        { throwOnError: true },
+      )
+
+      this.postMessage({
+        type: "sessionDiffLoaded",
+        sessionId,
+        diffs: (data ?? []).map((d) => ({
+          file: d.file,
+          before: d.before,
+          after: d.after,
+          additions: d.additions,
+          deletions: d.deletions,
+          status: d.status as "added" | "deleted" | "modified" | undefined,
+        })),
+      })
+    } catch (error) {
+      console.error("[Kilo New] KiloProvider: Failed to fetch session diffs:", error)
+    }
+  }
+  // kilocode_change end
 
   /**
    * Handle syncing a child session (e.g. spawned by the task tool).

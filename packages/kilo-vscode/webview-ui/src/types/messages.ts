@@ -916,6 +916,15 @@ export interface EnhancePromptErrorMessage {
   requestId: string
 }
 
+// kilocode_change start — Batch diff review (session-level combined diff view)
+// Session diff loaded (extension → webview): carries all file diffs for a session
+export interface SessionDiffLoadedMessage {
+  type: "sessionDiffLoaded"
+  sessionId: string
+  diffs: WorktreeFileDiff[]
+}
+// kilocode_change end
+
 export type ExtensionMessage =
   | ReadyMessage
   | ConnectionStateMessage
@@ -983,6 +992,7 @@ export type ExtensionMessage =
   // legacy-migration end
   | EnhancePromptResultMessage
   | EnhancePromptErrorMessage
+  | SessionDiffLoadedMessage // kilocode_change
 
 // ============================================
 // Messages FROM webview TO extension
@@ -1420,6 +1430,13 @@ export interface EnhancePromptRequest {
   requestId: string
 }
 
+// kilocode_change start — Batch diff review: request all session diffs
+export interface RequestSessionDiffMessage {
+  type: "requestSessionDiff"
+  sessionId: string
+}
+// kilocode_change end
+
 export type WebviewMessage =
   | SendMessageRequest
   | AbortRequest
@@ -1501,6 +1518,7 @@ export type WebviewMessage =
   // legacy-migration end
   | ApplyWorktreeDiffMessage
   | EnhancePromptRequest
+  | RequestSessionDiffMessage // kilocode_change
 
 // ============================================
 // VS Code API type

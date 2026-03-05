@@ -10,6 +10,7 @@ import { TaskHeader } from "./TaskHeader"
 import { MessageList } from "./MessageList"
 import { PromptInput } from "./PromptInput"
 import { QuestionDock } from "./QuestionDock"
+import { BatchDiffReview } from "./BatchDiffReview" // kilocode_change
 import { useSession } from "../../context/session"
 import { useLanguage } from "../../context/language"
 
@@ -31,6 +32,20 @@ export const ChatView: Component<ChatViewProps> = (props) => {
   const blocked = () => sessionPermissions().length > 0 || sessionQuestions().length > 0
 
   const [responding, setResponding] = createSignal(false)
+
+  // kilocode_change start — Batch diff review toggle
+  const [showBatchDiff, setShowBatchDiff] = createSignal(false)
+
+  const openBatchDiff = () => {
+    session.requestSessionDiff()
+    setShowBatchDiff(true)
+  }
+
+  const closeBatchDiff = () => {
+    setShowBatchDiff(false)
+    session.clearSessionDiffs()
+  }
+  // kilocode_change end
 
   onMount(() => {
     const handler = (e: KeyboardEvent) => {
@@ -59,6 +74,17 @@ export const ChatView: Component<ChatViewProps> = (props) => {
           <MessageList onSelectSession={props.onSelectSession} />
         </div>
       </div>
+
+      {/* kilocode_change start — Batch diff review panel */}
+      <Show when={showBatchDiff()}>
+        <BatchDiffReview
+          diffs={session.sessionDiffs()}
+          loading={session.sessionDiffsLoading()}
+          onRefresh={() => session.requestSessionDiff()}
+          onClose={closeBatchDiff}
+        />
+      </Show>
+      {/* kilocode_change end */}
 
       <Show when={!props.readonly}>
         <div class="chat-input">
@@ -103,6 +129,15 @@ export const ChatView: Component<ChatViewProps> = (props) => {
             )}
           </Show>
           <Show when={!blocked()}>
+            {/* kilocode_change start — Review All Changes button */}
+            <Show when={!showBatchDiff() && session.status() === "idle" && id()}>
+              <div data-component="batch-diff-trigger">
+                <Button variant="ghost" size="small" onClick={openBatchDiff}>
+                  Review All Changes
+                </Button>
+              </div>
+            </Show>
+            {/* kilocode_change end */}
             <PromptInput />
           </Show>
         </div>
